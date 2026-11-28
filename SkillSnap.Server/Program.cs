@@ -23,6 +23,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
 
 builder.Services.AddControllers();
 
+builder.Services.AddScoped<ITokenService, TokenService>();
+
 // Configure CORS to allow requests from the Blazor WebAssembly app
 builder.Services.AddCors( options =>
 {

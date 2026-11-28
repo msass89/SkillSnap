@@ -15,12 +15,14 @@ public class AuthController : ControllerBase
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IConfiguration _configuration;
+    private readonly ITokenService _tokenService;
 
-    public AuthController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, IConfiguration configuration)
+    public AuthController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, IConfiguration configuration, ITokenService tokenService)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _configuration = configuration;
+        _tokenService = tokenService;
     }
 
     [HttpPost("login")]
@@ -40,44 +42,55 @@ public class AuthController : ControllerBase
 
         if (result.Succeeded)
         {
-            var token = await GenerateTokenString(user);
+            var signingCredentials = _tokenService.GetSigningCredentials(); 
+            var claims = await _tokenService.GetClaims(user); 
+            var tokenOptions = _tokenService.GenerateTokenOptions(signingCredentials, claims);
+            var token = new JwtSecurityTokenHandler().WriteToken(tokenOptions);
+            //var token = await GenerateTokenString(user);
 
-            return Ok(new TokenResponseDto { IsAuthSuccessful = true, Token = token });
+            //generates the refresh token
+            user.RefreshToken = _tokenService.GenerateRefreshToken();
+            user.RefreshTokenExpiryTime = DateTime.Now.AddDays(7);
+
+            await _userManager.UpdateAsync(user); //saves the refresh token in the database
+
+            return Ok(new TokenResponseDto { IsAuthSuccessful = true, Token = token, RefreshToken = user.RefreshToken });
         }
         else
             return Unauthorized(new TokenResponseDto { IsAuthSuccessful = false, ErrorMessage = "Invalid Authentication" });
     }
 
-    private async Task<string> GenerateTokenString(ApplicationUser user)
-    {
-        var userRoles = await _userManager.GetRolesAsync(user);
+    // private async Task<string> GenerateTokenString(ApplicationUser user)
+    // {
+        
+    //     // var userRoles = await _userManager.GetRolesAsync(user);
 
-        var claims = new List<Claim>
-        {
-            new Claim(ClaimTypes.NameIdentifier, user.Id),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim(JwtRegisteredClaimNames.Name, user.FullName),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
+    //     // var claims = new List<Claim>
+    //     // {
+    //     //     new Claim(ClaimTypes.NameIdentifier, user.Id),
+    //     //     new Claim(JwtRegisteredClaimNames.Email, user.Email),
+    //     //     new Claim(JwtRegisteredClaimNames.Name, user.FullName),
+    //     //     new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+    //     // };
 
-        foreach (var role in userRoles)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, role));
-        }
+    //     // foreach (var role in userRoles)
+    //     // {
+    //     //     claims.Add(new Claim(ClaimTypes.Role, role));
+    //     // }
 
-        var secretKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
-        var creds = new SigningCredentials(secretKey, SecurityAlgorithms.HmacSha256);
+    //     // var secretKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
+    //     // var creds = new SigningCredentials(secretKey, SecurityAlgorithms.HmacSha256);
 
-        var token = new JwtSecurityToken(
-            issuer: _configuration["Jwt:Issuer"],
-            audience: _configuration["Jwt:Audience"],
-            claims: claims,
-            expires: DateTime.Now.AddMinutes(30),
-            signingCredentials: creds
-        );
+    //     // var token = new JwtSecurityToken(
+    //     //     issuer: _configuration["Jwt:Issuer"],
+    //     //     audience: _configuration["Jwt:Audience"],
+    //     //     claims: claims,
+    //     //     expires: DateTime.Now.AddMinutes(30),
+    //     //     signingCredentials: creds
+    //     // );
 
-        var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
+    //     // var tokenString = new JwtSecurityTokenHandler().WriteToken(tokenOptions);
 
-        return await Task.FromResult(tokenString);
-    }
+    //     // return await Task.FromResult(tokenString);
+    // }
 }
