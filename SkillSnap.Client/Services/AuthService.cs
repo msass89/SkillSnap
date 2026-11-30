@@ -6,9 +6,9 @@ using System.Text.Json;
 using System.Net.Http.Headers;
 using System.Text;
 
-namespace SkillSnap.Client.Services
+namespace SkillSnap.Client.Services 
 {
-    public class AuthService
+    public class AuthService : IAuthService
     {
         private readonly HttpClient _httpClient;
         private readonly JsonSerializerOptions _options;
@@ -23,39 +23,33 @@ namespace SkillSnap.Client.Services
             _localStorage = localStorage;
         }
 
-        // public async Task<bool> RegisterAsync(string fullName, string email, string password)
-        // {
-        //     try
-        //     {
-        //         RegisterRequestDto registerRequest = new RegisterRequestDto
-        //         {
-        //             FullName = fullName,
-        //             Email = email,
-        //             Password = password
-        //         };
+        
+        public async Task<bool> RegisterAsync(RegisterRequestDto registerRequest)
+        {
+            try
+            {
+                HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
+                    "http://localhost:5029/server/user/register",
+                    registerRequest
+                );
 
-        //         HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
-        //             "http://localhost:5029/server/user/register",
-        //             registerRequest
-        //         );
-
-        //         if (response.IsSuccessStatusCode)
-        //         {
-        //             return true;
-        //         }
-        //         else
-        //         {
-        //             string error = await response.Content.ReadAsStringAsync();
-        //             Console.WriteLine($"Error: {response.StatusCode} - {error}");
-        //             return false;
-        //         }
-        //     }
-        //     catch (Exception e)
-        //     {
-        //         Console.WriteLine($"Exception accured: {e.Message}");
-        //         return false;
-        //     }
-        // }
+                if (response.IsSuccessStatusCode)
+                {
+                    return true;
+                }
+                else
+                {
+                    string error = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"Error: {response.StatusCode} - {error}");
+                    return false;
+                }
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Exception accured: {e.Message}");
+                return false;
+            }
+        }
 
         public async Task<TokenResponseDto> LoginAsync(LoginRequestDto loginRequest)
         {
@@ -78,6 +72,7 @@ namespace SkillSnap.Client.Services
 
                 // otherwise set the token in the local storage
                 await _localStorage.SetItemAsync("authToken", result.Token);
+                await _localStorage.SetItemAsync("refreshToken", result.RefreshToken);
 
                 ((AuthStateProvider)_authStateProvider).NotifyUserAuthentication(result.Token);
                 
@@ -96,8 +91,36 @@ namespace SkillSnap.Client.Services
         {
             // remove the token from the local storage and from the default authorization header
             await _localStorage.RemoveItemAsync("authToken");
+            await _localStorage.RemoveItemAsync("refreshToken");
             ((AuthStateProvider)_authStateProvider).NotifyUserLogout();
             _httpClient.DefaultRequestHeaders.Authorization = null;
+        }
+
+        public async Task<string> RefreshToken()
+        {
+            // fetching the tokens from the storage and placing them in the tokenDto variable
+            var token = await _localStorage.GetItemAsync<string>("authToken");
+            var refreshToken = await _localStorage.GetItemAsync<string>("refreshToken");
+
+            var tokenDto = JsonSerializer.Serialize(new RefreshTokenDto { Token = token, RefreshToken = refreshToken });
+            var bodyContent = new StringContent(tokenDto, Encoding.UTF8, "application/json");
+
+            //send the request and deserialize the response from the API
+            var refreshResult = await _httpClient.PostAsync("http://localhost:5029/server/token/refresh", bodyContent);
+            var refreshContent = await refreshResult.Content.ReadAsStringAsync();
+            var result = JsonSerializer.Deserialize<TokenResponseDto>(refreshContent, _options);
+
+            if (!refreshResult.IsSuccessStatusCode)
+                throw new ApplicationException("Something went wrong during the refresh token action");
+
+            // If successful, store the new tokens in the storage
+            await _localStorage.SetItemAsync("authToken", result.Token);
+            await _localStorage.SetItemAsync("refreshToken", result.RefreshToken);
+            
+            // set the Authorization header for the Client with a new access token
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("bearer", result.Token);
+
+            return result.Token;
         }
 
     }

@@ -3,8 +3,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using SkillSnap.Server.Models;
 using System.Text;
-using SkillSnap.Shared;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
 using System.Security.Cryptography;
 
@@ -20,7 +18,6 @@ public class TokenService:ITokenService
         _jwtSettings = _configuration.GetSection("Jwt");
         _userManager = userManager;
     }
-
 
 
     public SigningCredentials GetSigningCredentials()
@@ -56,7 +53,7 @@ public class TokenService:ITokenService
             issuer: _jwtSettings["Issuer"],
             audience: _jwtSettings["Audience"],
             claims: claims,
-            expires: DateTime.Now.AddMinutes(30),
+            expires: DateTime.Now.AddMinutes(5),
             signingCredentials: signingCredentials
         );
 

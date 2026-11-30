@@ -1,6 +1,7 @@
 @page "/profiles"
 @using SkillSnap.Shared
 @inject UserService userService;
+@inject HttpInterceptorService Interceptor;
 
 
 @if(portfolioUserList == null)
@@ -25,6 +26,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // every request in this component will be intercepted and checked for the refresh token action
+        Interceptor.RegisterEvent();
         portfolioUserList = await userService.GetAllUsersAsync();
     }
+
+    //dispose of the event as soon as the user naviages away from this component
+    public void Dispose() => Interceptor.DisposeEvent();
 }

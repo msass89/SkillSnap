@@ -4,9 +4,10 @@ using SkillSnap.Server.Models;
 using Microsoft.AspNetCore.Identity;
 using System.IdentityModel.Tokens.Jwt;
 using SkillSnap.Shared;
+using System.Security.Claims;
 
 
-[Route("api/token")]
+[Route("server/token")]
 [ApiController]
 public class TokenController : ControllerBase
 {
@@ -30,7 +31,7 @@ public class TokenController : ControllerBase
         
 
         var principal = _tokenService.GetPrincipalFromExpiredToken(tokenDto.Token);
-        var userEmail = principal.FindFirst(JwtRegisteredClaimNames.Email)?.Value;
+        var userEmail = principal.FindFirst(ClaimTypes.Email)?.Value;
 
         if (userEmail == null)
             return BadRequest(new TokenResponseDto { IsAuthSuccessful = false, ErrorMessage = "Invalid client request" });
