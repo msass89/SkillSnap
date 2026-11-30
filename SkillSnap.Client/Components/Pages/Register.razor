@@ -1,7 +1,6 @@
 @page "/register"
 @using System.Security.Claims
 @inject AuthService authService;
-@inject UserService userService;
 @inject NavigationManager navigationManager;
 @inject AuthenticationStateProvider authStateProvider;
 
@@ -47,14 +46,21 @@
 
     private async Task HandleValidSubmit()
     {
-        registrationResult = await userService.RegisterAsync(registrationModel.FullName, registrationModel.Email, registrationModel.Password);
+        RegisterRequestDto registerRequest = new RegisterRequestDto
+        {
+            FullName = registrationModel.FullName,
+            Email = registrationModel.Email,
+            Password = registrationModel.Email
+        };
+        
+        registrationResult = await authService.RegisterAsync(registerRequest);
 
         if(!registrationResult)
             ErrorMessage = "User registration was not successful";
         else
         {
             // login if registration was succesfull
-            TokenResponseDto responseDto = await authService.LoginAsync(new LoginRequestDto(registrationModel.Email, registrationModel.Password));
+            TokenResponseDto responseDto = await authService.LoginAsync(new LoginRequestDto{ Email = registrationModel.Email, Password = registrationModel.Password});
             if (!responseDto.IsAuthSuccessful)
             {
                 ErrorMessage = responseDto.ErrorMessage;

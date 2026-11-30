@@ -10,6 +10,7 @@
 @inject ProjectServices projectService;
 @inject AuthenticationStateProvider authStateProvider;
 @inject NavigationManager navigationManager;
+@inject HttpInterceptorService Interceptor;
 
 <AuthorizeView Roles="User">
     <Authorized>
@@ -57,6 +58,11 @@
 
     private List<SkillResponseDto> skillResponseDtoList = new();
     private List<ProjectResponseDto>? projectResponseDtoList = new ();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Interceptor.RegisterEvent();
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -155,7 +161,6 @@
         {
             Title = project.Title,
             Description = project.Description,
-            ImageUrl = project.ImageUrl,
             ApplicationUserId = UserId
         };
 
@@ -216,4 +221,6 @@
         messageColor = success ? "color:green;" : "color:red";
         message = responseMessage;
     }
+
+    public void Dispose() => Interceptor.DisposeEvent();
 }
