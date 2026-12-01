@@ -9,6 +9,7 @@ SkillSnap is a portfolio app created as part of the Microsoft Full-Stack Develop
 - Add and remove skills and projects
 - Browse member profiles
 - JWT-based authentication and role-based authorization
+- Automatic JWT renewal
 
 ## Technologies
 
@@ -26,7 +27,7 @@ SkillSnap is a portfolio app created as part of the Microsoft Full-Stack Develop
 ### 1. Prerequisites
 
 - .NET 10 SDK
-- The `dotnet-ef` tool for applying database migrations
+- Entity Framework Core CLI tool for applying database migrations
 
 If you do not have the EF Core CLI tool installed:
 
@@ -38,29 +39,31 @@ dotnet tool install --global dotnet-ef
 
 ```bash
 git clone https://github.com/msass89/SkillSnap.git
-cd SkillSnap
 ```
 
 ### 3. Restore packages
 
 ```bash
+cd SkillSnap
 dotnet restore SkillSnap.Server/SkillSnap.Server.csproj
 dotnet restore SkillSnap.Client/SkillSnap.Client.csproj
 ```
 
 ### 4. Configure the application
 
-The server reads JWT settings from configuration. Set these environment variables before starting it:
+Please provide the Jwt configurations in the `SkillSnap.Server/appsettings.json` file:
 
-```text
-Jwt__Issuer
-Jwt__Audience
-Jwt__Key
+```json
+{
+  "Jwt": {
+    "Issuer": "...",
+    "Audience": "...",
+    "Key": "..."
+  }
+}
 ```
 
-Use a private signing key of at least 256 bits and do not commit production secrets. For local development, set environment variables in your shell or use .NET user secrets.
-
-The server uses SQLite and creates `skillsnap.db` in its working directory. The connection is currently configured in `SkillSnap.Server/Program.cs`.
+Alternatively it's recommended to set the JWT key by setting a user secret or an environment variable.
 
 ### 5. Apply database migrations
 
@@ -72,21 +75,19 @@ dotnet ef database update --project SkillSnap.Server/SkillSnap.Server.csproj --s
 
 ### 6. Start the application
 
-Start the API and client in separate terminals from the repository root. The HTTP launch profiles use the ports expected by the local client and API configuration.
+Start the API and client in separate terminals from the repository root. 
 
 ```bash
-dotnet run --project SkillSnap.Server/SkillSnap.Server.csproj --launch-profile http
+dotnet run --project SkillSnap.Server/SkillSnap.Server.csproj
 ```
 
 ```bash
-dotnet run --project SkillSnap.Client/SkillSnap.Client.csproj --launch-profile http
+dotnet run --project SkillSnap.Client/SkillSnap.Client.csproj
 ```
-
-Open <http://localhost:5152> in your browser.
 
 ## Authentication and authorization
 
-Register from the application, then log in. After registration, the app signs you in and opens your profile. The API issues a JWT on login; the client stores it in local storage and sends it with authenticated requests. Users can update their own profile, skills, and projects.
+After registration and login, the client stores the JWT and refresh token locally; when the JWT is within two minutes of expiring, the HTTP interceptor sends both to the API, which validates the refresh token and returns a new JWT and rotated refresh token.
 
 ## Project structure
 
